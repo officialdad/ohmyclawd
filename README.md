@@ -110,7 +110,7 @@ set OHMYCLAWD_TOKEN=yourpassphrase
 ohmyclawd-daemon-windows-amd64.exe
 ```
 
-### 2. Flash firmware
+### 3. Flash firmware
 
 **Browser (easiest):** [Web Flasher](https://opariffazman.github.io/ohmyclawd/) — USB connect, click install.
 
@@ -127,21 +127,21 @@ pio run -e cyd -t upload
 esptool.py write_flash 0x10000 ohmyclawd-firmware.bin
 ```
 
-### 3. Configure CYD
+### 4. Configure CYD
 
 First boot creates WiFi AP:
 
 1. Connect to **`OhMyClawd`** on phone
 2. Captive portal opens (or `192.168.4.1`)
 3. Enter **WiFi SSID** + **password**
-4. Set **Daemon URL** (default: `http://ohmyclawd.local:8787`)
-5. Set **Daemon Token** (must match `OHMYCLAWD_TOKEN` on daemon)
+4. Set **Daemon URL** to the hub URL the installer printed (portal default: `http://ohmyclawd.local:8787`)
+5. Set **Daemon Token** (must match `OHMYCLAWD_TOKEN` on the hub)
 6. Set **Timezone** ([POSIX TZ format](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html))
 7. Save — reboots and connects
 
 Settings persist. Hold 5s to reset, or use RESET row in settings (3s hold).
 
-### 4. Done
+### 5. Done
 
 Tap = cycle sprites. `<` `>` = switch modes.
 
@@ -183,7 +183,7 @@ Offline: bars + sprite drain grey, pulsing red `X` top-right. Auto-recovers.
 
 **Firmware:** OTA on boot — checks GitHub, prompts to update.
 
-**Daemon:** re-run install script:
+**Daemon:** re-run the install script on each machine. It keeps the existing role, hub URL and token. On macOS, drop `sudo`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh | sudo bash
