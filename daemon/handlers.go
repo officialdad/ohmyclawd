@@ -20,23 +20,27 @@ func (m *Metrics) IncFail()  { m.fail.Add(1) }
 type Handler struct {
 	state   *State
 	metrics *Metrics
-	tmux    *TmuxWatcher
+	fleet   *Fleet
 	now     func() time.Time
 	mux     *http.ServeMux
 }
 
-func NewHandler(s *State, m *Metrics, tw *TmuxWatcher, now func() time.Time, token string) *Handler {
+func NewHandler(s *State, m *Metrics, f *Fleet, now func() time.Time, token string) *Handler {
 	if now == nil {
 		now = time.Now
 	}
-	h := &Handler{state: s, metrics: m, tmux: tw, now: now, mux: http.NewServeMux()}
+	h := &Handler{state: s, metrics: m, fleet: f, now: now, mux: http.NewServeMux()}
 
 	protected := http.NewServeMux()
 	protected.HandleFunc("/usage", h.usage)
 	protected.HandleFunc("/metrics", h.prom)
+	protected.HandleFunc("/fleet", h.fleetList)
+	protected.HandleFunc("/report", h.report(token))
 
 	h.mux.Handle("/usage", AuthMiddleware(token, protected))
 	h.mux.Handle("/metrics", AuthMiddleware(token, protected))
+	h.mux.Handle("/fleet", AuthMiddleware(token, protected))
+	h.mux.Handle("/report", AuthMiddleware(token, protected))
 	h.mux.HandleFunc("/healthz", h.healthz)
 	return h
 }
@@ -45,11 +49,45 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.Serv
 
 func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 	u, _ := h.state.Load()
-	if h.tmux != nil {
-		u.CS = h.tmux.Sessions()
-		u.CW = h.tmux.Waiting()
-	}
+	// The account-level figures come from the hub probe alone. Only the tmux
+	// counts are summed across machines, so s, sr, w, wr and st stay exact.
+	u.CS, u.CW = h.fleet.Sum()
 	body, _ := json.Marshal(u)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(body)
+}
+
+// report accepts one machine's tmux counts. It refuses when no token is set:
+// an open write endpoint on the LAN lets anyone fake the waiting state.
+func (h *Handler) report(token string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if token == "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":"report requires a token"}`))
+			return
+		}
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		var rep MachineReport
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPushBody))
+		if err := dec.Decode(&rep); err != nil || rep.ID == "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"invalid report"}`))
+			return
+		}
+		h.fleet.Report(rep)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}
+}
+
+func (h *Handler) fleetList(w http.ResponseWriter, r *http.Request) {
+	body, _ := json.Marshal(h.fleet.List())
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(body)

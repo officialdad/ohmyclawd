@@ -7,35 +7,79 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 )
 
+// version is set by the release build via -X main.version.
+var version = "dev"
+
 func main() {
-	listen := getenv("OHMYCLAWD_LISTEN", "127.0.0.1:8787")
+	listen := getenv("OHMYCLAWD_LISTEN", ":8787")
 	token := getenv("OHMYCLAWD_TOKEN", "")
+	role := getenv("OHMYCLAWD_ROLE", "hub")
+	hubURL := getenv("OHMYCLAWD_HUB", "")
+	machineID := getenv("OHMYCLAWD_MACHINE_ID", defaultMachineID())
 	probeInterval := getenvDur("OHMYCLAWD_PROBE_INTERVAL", 60*time.Second)
-	credsPath := getenv("OHMYCLAWD_CREDS_PATH", defaultCredsPath())
+	pushInterval := getenvDur("OHMYCLAWD_PUSH_INTERVAL", 10*time.Second)
+	credsPath := os.Getenv("OHMYCLAWD_CREDS_PATH")
 	anthropicURL := getenv("OHMYCLAWD_ANTHROPIC_URL", "https://api.anthropic.com/v1/messages")
 	fakeMode := flag.Bool("fake", false, "serve a scripted Usage curve, no Anthropic calls")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
-	state := NewState()
-	metrics := NewMetrics()
-	tmux := NewTmuxWatcher()
-	handler := NewHandler(state, metrics, tmux, time.Now, token)
+	if *showVersion {
+		log.Printf("ohmyclawd-daemon %s", version)
+		return
+	}
 
+	loadCreds := LoadDefaultCreds
+	if credsPath != "" {
+		loadCreds = func() (*Creds, error) { return LoadCreds(credsPath) }
+	}
+
+	switch role {
+	case "hub", "agent":
+	default:
+		log.Fatalf("invalid OHMYCLAWD_ROLE %q: use hub or agent", role)
+	}
+	if role == "agent" && hubURL == "" {
+		log.Fatalf("OHMYCLAWD_ROLE=agent needs OHMYCLAWD_HUB=<url>")
+	}
+
+	tmux := NewTmuxWatcher()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	go tmux.Run(ctx)
 
+	if role == "agent" {
+		log.Printf("ohmyclawd-daemon agent %q pushing to %s every %s", machineID, hubURL, pushInterval)
+		go RunPush(ctx, &Pusher{
+			HubURL:    hubURL,
+			Token:     token,
+			MachineID: machineID,
+			Interval:  pushInterval,
+			HTTP:      &http.Client{Timeout: 30 * time.Second},
+			Backoff:   []time.Duration{60 * time.Second, 120 * time.Second, 240 * time.Second, 480 * time.Second, 600 * time.Second},
+			Counts:    func() (int, int) { return tmux.Sessions(), tmux.Waiting() },
+		})
+		waitForSignal(cancel)
+		return
+	}
+
+	state := NewState()
+	metrics := NewMetrics()
+	fleet := NewFleet(time.Now)
+	handler := NewHandler(state, metrics, fleet, time.Now, token)
+
+	go RunLocalReport(ctx, tmux, fleet, machineID, pushInterval)
+
 	if *fakeMode {
 		go runFake(ctx, state)
 		log.Printf("ohmyclawd-daemon listening on %s (fake mode)", listen)
 	} else {
-		creds, err := LoadCreds(credsPath)
+		creds, err := loadCreds()
 		if err != nil {
 			log.Fatalf("credentials: %v", err)
 		}
@@ -49,10 +93,10 @@ func main() {
 			Base:        probeInterval,
 			RateLimited: 5 * time.Minute,
 			Backoff:     []time.Duration{60 * time.Second, 120 * time.Second, 240 * time.Second, 480 * time.Second, 600 * time.Second},
-			ReloadCreds: func() (*Creds, error) { return LoadCreds(credsPath) },
+			ReloadCreds: loadCreds,
 		}
 		go RunLoop(ctx, prober, state, metrics, cfg)
-		log.Printf("ohmyclawd-daemon listening on %s (probing %s every %s)", listen, anthropicURL, probeInterval)
+		log.Printf("ohmyclawd-daemon hub listening on %s (probing %s every %s)", listen, anthropicURL, probeInterval)
 	}
 
 	srv := &http.Server{Addr: listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second}
@@ -62,22 +106,25 @@ func main() {
 		}
 	}()
 
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-	<-sig
-	log.Println("shutting down")
-	cancel()
+	waitForSignal(cancel)
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 	_ = srv.Shutdown(shutdownCtx)
 }
 
-func defaultCredsPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ".credentials.json"
+func waitForSignal(cancel context.CancelFunc) {
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
+	<-sig
+	log.Println("shutting down")
+	cancel()
+}
+
+func defaultMachineID() string {
+	if h, err := os.Hostname(); err == nil {
+		return h
 	}
-	return filepath.Join(home, ".claude", ".credentials.json")
+	return "unknown"
 }
 
 func getenv(k, d string) string {

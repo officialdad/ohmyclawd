@@ -17,6 +17,9 @@ jobs:
           - goos: linux
             goarch: amd64
             suffix: linux-amd64
+          - goos: linux
+            goarch: arm64
+            suffix: linux-arm64
           - goos: darwin
             goarch: amd64
             suffix: darwin-amd64
@@ -38,7 +41,7 @@ jobs:
           cache: false
 
       - name: test
-        if: matrix.goos == 'linux'
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: go test -race -count=1 ./...
 
       - name: build
@@ -143,6 +146,7 @@ jobs:
             --title "ohmyclawd ${GITHUB_REF_NAME}" \
             --notes "${TAG_MSG}" \
             ohmyclawd-daemon-linux-amd64 \
+            ohmyclawd-daemon-linux-arm64 \
             ohmyclawd-daemon-darwin-amd64 \
             ohmyclawd-daemon-darwin-arm64 \
             ohmyclawd-daemon-windows-amd64.exe \
