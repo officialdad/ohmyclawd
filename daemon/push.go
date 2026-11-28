@@ -13,8 +13,12 @@ import (
 
 const maxPushBody = 1 << 16
 
+// DefaultPushBackoff stays below fleetTTL so a live agent that missed pushes
+// during a hub restart reappears in the totals within one TTL of the hub return.
+var DefaultPushBackoff = []time.Duration{10 * time.Second, 20 * time.Second, 30 * time.Second}
+
 // Pusher is the agent side: it reads its own tmux counts and posts them to
-// the hub every interval, backing off on failure like the probe loop.
+// the hub every interval, backing off on failure within the fleet TTL.
 type Pusher struct {
 	HubURL    string
 	Token     string
@@ -28,7 +32,7 @@ type Pusher struct {
 }
 
 // RunPush posts one report per interval until ctx is cancelled. A failed post
-// advances through Backoff, matching RunLoop.
+// advances through Backoff and holds at its last step.
 func RunPush(ctx context.Context, p *Pusher) {
 	if p.Sleep == nil {
 		p.Sleep = time.Sleep

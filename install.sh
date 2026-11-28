@@ -53,9 +53,29 @@ legacy_unit_value() {
   sed -n "s/^Environment=$1=//p" "${SERVICE_FILE}" 2>/dev/null | head -1 || true
 }
 
-# existing_env_value reads a key from this installer's previous env file.
+# existing_env_value reads a key from this installer's previous env file and
+# undoes the env_line quoting, so upgrades keep the raw value.
 existing_env_value() {
-  sed -n "s/^$1=//p" "${ENV_FILE}" 2>/dev/null | head -1 || true
+  local raw
+  raw="$(sed -n "s/^$1=//p" "${ENV_FILE}" 2>/dev/null | head -1 || true)"
+  if [[ "${raw}" == \'*\' ]]; then
+    raw="${raw#\'}"
+    raw="${raw%\'}"
+  fi
+  printf '%s' "${raw}"
+}
+
+# env_line prints KEY='value'. The macOS launcher sources the file with sh and
+# systemd reads it as an EnvironmentFile. Both read a single-quoted value as the
+# same literal, but they escape a quote differently and drop a newline, so a
+# value holding either is refused.
+env_line() {
+  local key="$1" value="$2"
+  if [[ "${value}" == *\'* || "${value}" == *$'\n'* ]]; then
+    echo "error: ${key} contains a single quote or a newline, which the env file cannot hold. Set ${key} without them." >&2
+    exit 1
+  fi
+  printf "%s='%s'\n" "${key}" "${value}"
 }
 
 # keep returns the first non-empty value: explicit env var, prior env file,
@@ -200,8 +220,30 @@ fi
 MACHINE_ID="$(keep "${OHMYCLAWD_MACHINE_ID:-}" OHMYCLAWD_MACHINE_ID "${EXISTING_MACHINE_ID}" "$(hostname)")"
 LISTEN="$(keep "${OHMYCLAWD_LISTEN:-}" OHMYCLAWD_LISTEN "${EXISTING_LISTEN}" "${DEFAULT_LISTEN}")"
 TOKEN="$(keep "${OHMYCLAWD_TOKEN:-}" OHMYCLAWD_TOKEN "${EXISTING_TOKEN}" "")"
+if [[ "${ROLE}" == "agent" && -z "${TOKEN}" ]]; then
+  echo "error: role=agent needs OHMYCLAWD_TOKEN=<the hub token>, because the hub refuses /report without one" >&2
+  exit 1
+fi
 PROBE="$(keep "${OHMYCLAWD_PROBE_INTERVAL:-}" OHMYCLAWD_PROBE_INTERVAL "${EXISTING_PROBE}" 60s)"
 PUSH="$(keep "${OHMYCLAWD_PUSH_INTERVAL:-}" OHMYCLAWD_PUSH_INTERVAL "${EXISTING_PUSH}" 10s)"
+
+# Build the env file now so a value it cannot hold stops the install before
+# the running service is touched.
+ENV_CONTENT="$(
+  echo "# ohmyclawd daemon configuration. Written by install.sh, mode 600."
+  echo "# This file can hold OHMYCLAWD_TOKEN. Keep it readable only by its owner."
+  env_line OHMYCLAWD_ROLE "${ROLE}"
+  env_line OHMYCLAWD_MACHINE_ID "${MACHINE_ID}"
+  env_line OHMYCLAWD_LISTEN "${LISTEN}"
+  env_line OHMYCLAWD_PROBE_INTERVAL "${PROBE}"
+  env_line OHMYCLAWD_PUSH_INTERVAL "${PUSH}"
+  if [[ -n "${HUB}" ]]; then
+    env_line OHMYCLAWD_HUB "${HUB}"
+  fi
+  if [[ -n "${TOKEN}" ]]; then
+    env_line OHMYCLAWD_TOKEN "${TOKEN}"
+  fi
+)" || exit 1
 
 # --- Fetch the binary for this OS and arch ---
 if [[ -n "${OHMYCLAWD_BINARY_PATH:-}" ]]; then
@@ -244,21 +286,7 @@ mkdir -p "${ENV_DIR}"
 ENV_TMP="$(mktemp)"
 (
   umask 077
-  cat > "${ENV_TMP}" << EOF
-# ohmyclawd daemon configuration. Written by install.sh, mode 600.
-# This file can hold OHMYCLAWD_TOKEN. Keep it readable only by its owner.
-OHMYCLAWD_ROLE=${ROLE}
-OHMYCLAWD_MACHINE_ID=${MACHINE_ID}
-OHMYCLAWD_LISTEN=${LISTEN}
-OHMYCLAWD_PROBE_INTERVAL=${PROBE}
-OHMYCLAWD_PUSH_INTERVAL=${PUSH}
-EOF
-  if [[ -n "${HUB}" ]]; then
-    printf 'OHMYCLAWD_HUB=%s\n' "${HUB}" >> "${ENV_TMP}"
-  fi
-  if [[ -n "${TOKEN}" ]]; then
-    printf 'OHMYCLAWD_TOKEN=%s\n' "${TOKEN}" >> "${ENV_TMP}"
-  fi
+  printf '%s\n' "${ENV_CONTENT}" > "${ENV_TMP}"
 )
 chmod 600 "${ENV_TMP}"
 mv -f "${ENV_TMP}" "${ENV_FILE}"
@@ -374,4 +402,11 @@ fi
 if [[ "${ROLE}" == "hub" ]]; then
   echo ""
   echo "Enter this in the display portal: ${HUB_URL}"
+  case "${LISTEN}" in
+    127.* | localhost:* | "[::1]":*)
+      echo "" >&2
+      echo "warning: the hub listens on loopback (${LISTEN}), so the display and agents cannot reach it." >&2
+      echo "         Re-run with OHMYCLAWD_LISTEN=:8787 to listen on the LAN." >&2
+      ;;
+  esac
 fi

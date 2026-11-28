@@ -182,3 +182,16 @@ func TestRunLocalReportStoresHubMachine(t *testing.T) {
 	}
 	t.Fatal("hub machine entry not reported")
 }
+
+func TestDefaultPushBackoffStaysWithinFleetTTL(t *testing.T) {
+	// A step longer than fleetTTL would drop a live agent from the totals
+	// after the hub returns from a restart.
+	if len(DefaultPushBackoff) == 0 {
+		t.Fatal("DefaultPushBackoff is empty")
+	}
+	for i, d := range DefaultPushBackoff {
+		if d <= 0 || d >= fleetTTL {
+			t.Fatalf("DefaultPushBackoff[%d] = %s, want 0 < d < %s", i, d, fleetTTL)
+		}
+	}
+}

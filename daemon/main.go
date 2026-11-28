@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -29,7 +30,7 @@ func main() {
 	flag.Parse()
 
 	if *showVersion {
-		log.Printf("ohmyclawd-daemon %s", version)
+		fmt.Println("ohmyclawd-daemon " + version)
 		return
 	}
 
@@ -61,7 +62,7 @@ func main() {
 			MachineID: machineID,
 			Interval:  pushInterval,
 			HTTP:      &http.Client{Timeout: 30 * time.Second},
-			Backoff:   []time.Duration{60 * time.Second, 120 * time.Second, 240 * time.Second, 480 * time.Second, 600 * time.Second},
+			Backoff:   DefaultPushBackoff,
 			Counts:    func() (int, int) { return tmux.Sessions(), tmux.Waiting() },
 		})
 		waitForSignal(cancel)
