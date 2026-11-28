@@ -61,10 +61,10 @@ func TestParseUtilization(t *testing.T) {
 		{"0.04", 4},
 		{"0.88", 88},
 		{"1.0", 100},
-		{"88", 88},        // already-percent fallback (no dot)
-		{"105", 100},      // already-percent fallback, clamped
-		{"-1", 0},          // negative clamped
-		{"", 0},            // empty -> 0
+		{"88", 88},   // already-percent fallback (no dot)
+		{"105", 100}, // already-percent fallback, clamped
+		{"-1", 0},    // negative clamped
+		{"", 0},      // empty -> 0
 		{"not-a-number", 0},
 	}
 	for _, c := range cases {

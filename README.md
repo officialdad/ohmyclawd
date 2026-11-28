@@ -42,24 +42,60 @@ Real-time session + weekly usage. Animated pixel sprites. Digital clock.
 
 ## Quick Start
 
-### 1. Install daemon
+One display, one hub, many machines. The hub probes Anthropic and serves the usage
+JSON. Every other machine runs an agent that reports its tmux panes to the hub. The
+display always points at the hub.
 
-Runs on your machine. Polls Anthropic rate-limit headers, serves usage JSON.
+### 1. Install the hub
+
+Runs on one machine. Polls Anthropic rate-limit headers and serves usage JSON. The
+installer prints the URL to enter in the display portal, as `<hostname>.local`.
 
 ```bash
-# basic
+# basic, no token
 curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh | sudo bash
 
-# with auth (recommended for remote/tunnel access)
+# with a token (recommended: /report needs one to accept machine reports)
 curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh \
   | OHMYCLAWD_TOKEN=yourpassphrase sudo -E bash
 ```
+
+The hub listens on the LAN (`:8787`) by default. The installer writes its config to
+`/etc/ohmyclawd/ohmyclawd.env` with mode 600, so the token is not world-readable.
+
+### 2. Install an agent on every other machine
+
+An agent needs no Anthropic credentials and makes no probe call. It watches tmux and
+pushes its pane counts to the hub every 10 seconds. Pass the hub URL and the same
+token.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh \
+  | OHMYCLAWD_ROLE=agent OHMYCLAWD_HUB=http://<hub-host>.local:8787 \
+    OHMYCLAWD_TOKEN=yourpassphrase sudo -E bash
+```
+
+On macOS, drop `sudo`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh \
+  | OHMYCLAWD_ROLE=agent OHMYCLAWD_HUB=http://<hub-host>.local:8787 \
+    OHMYCLAWD_TOKEN=yourpassphrase bash
+```
+
+A machine that leaves the LAN stops pushing and drops out of the totals after 60
+seconds. It rejoins when its pushes resume. Nothing else to do.
+
+The usage bars stay correct with any number of machines: Anthropic rate-limit headers
+are per account, so the hub reports them alone and never sums them. Only the tmux
+"sessions" and "needs input" counts are summed across machines.
 
 Other platforms — [Releases](https://github.com/opariffazman/ohmyclawd/releases):
 
 | Platform | Binary |
 |----------|--------|
 | Linux x64 | `ohmyclawd-daemon-linux-amd64` |
+| Linux ARM64 | `ohmyclawd-daemon-linux-arm64` |
 | macOS x64 | `ohmyclawd-daemon-darwin-amd64` |
 | macOS ARM | `ohmyclawd-daemon-darwin-arm64` |
 | Windows x64 | `ohmyclawd-daemon-windows-amd64.exe` |
@@ -67,14 +103,14 @@ Other platforms — [Releases](https://github.com/opariffazman/ohmyclawd/release
 ```bash
 # Linux/macOS
 chmod +x ohmyclawd-daemon-*
-OHMYCLAWD_TOKEN=yourpassphrase ./ohmyclawd-daemon-linux-amd64
+OHMYCLAWD_ROLE=hub OHMYCLAWD_TOKEN=yourpassphrase ./ohmyclawd-daemon-linux-amd64
 
 # Windows
 set OHMYCLAWD_TOKEN=yourpassphrase
 ohmyclawd-daemon-windows-amd64.exe
 ```
 
-### 2. Flash firmware
+### 3. Flash firmware
 
 **Browser (easiest):** [Web Flasher](https://opariffazman.github.io/ohmyclawd/) — USB connect, click install.
 
@@ -91,21 +127,21 @@ pio run -e cyd -t upload
 esptool.py write_flash 0x10000 ohmyclawd-firmware.bin
 ```
 
-### 3. Configure CYD
+### 4. Configure CYD
 
 First boot creates WiFi AP:
 
 1. Connect to **`OhMyClawd`** on phone
 2. Captive portal opens (or `192.168.4.1`)
 3. Enter **WiFi SSID** + **password**
-4. Set **Daemon URL** (default: `http://ohmyclawd.local:8787`)
-5. Set **Daemon Token** (must match `OHMYCLAWD_TOKEN` on daemon)
+4. Set **Daemon URL** to the hub URL the installer printed (portal default: `http://ohmyclawd.local:8787`)
+5. Set **Daemon Token** (must match `OHMYCLAWD_TOKEN` on the hub)
 6. Set **Timezone** ([POSIX TZ format](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html))
 7. Save — reboots and connects
 
 Settings persist. Hold 5s to reset, or use RESET row in settings (3s hold).
 
-### 4. Done
+### 5. Done
 
 Tap = cycle sprites. `<` `>` = switch modes.
 
@@ -147,7 +183,7 @@ Offline: bars + sprite drain grey, pulsing red `X` top-right. Auto-recovers.
 
 **Firmware:** OTA on boot — checks GitHub, prompts to update.
 
-**Daemon:** re-run install script:
+**Daemon:** re-run the install script on each machine. It keeps the existing role, hub URL and token. On macOS, drop `sudo`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh | sudo bash
@@ -160,7 +196,9 @@ curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/insta
 
 ## How It Works
 
-Daemon reads `~/.claude/.credentials.json` (auto-created by Claude Code auth). Makes lightweight API requests, reads rate-limit response headers for session/weekly usage %. No messages sent or read — headers only.
+The hub daemon reads Claude Code OAuth credentials. It uses `~/.claude/.credentials.json` where present and, on macOS, falls back to the `Claude Code-credentials` login Keychain item. It makes lightweight API requests and reads rate-limit response headers for session and weekly usage %. No messages are sent or read: headers only.
+
+Each extra machine runs an agent. It reads only the local tmux panes and pushes their counts to the hub over the LAN. The hub sums those counts across live machines and serves one JSON payload in the same shape the display already reads.
 
 ## Credits
 
