@@ -47,6 +47,17 @@ daemon_host() {
   fi
 }
 
+# make_dirs creates directories as TARGET_USER on a macOS sudo run, so new
+# parents such as ~/.config and ~/.local are not left owned by root. Existing
+# directories keep their owner.
+make_dirs() {
+  if [[ "${OS}" == "Darwin" && "${EUID}" -eq 0 ]]; then
+    sudo -u "${TARGET_USER}" mkdir -p "$@"
+  else
+    mkdir -p "$@"
+  fi
+}
+
 # legacy_unit_value reads an Environment= line from the previous systemd unit.
 # sed, not grep -P: macOS ships BSD grep, which has no -P.
 legacy_unit_value() {
@@ -271,18 +282,15 @@ elif [[ "${OS}" == "Darwin" ]]; then
   launchctl bootout "gui/${TARGET_UID}/local.${SERVICE_NAME}" 2>/dev/null || true
 fi
 
-mkdir -p "${INSTALL_DIR}"
+make_dirs "${INSTALL_DIR}"
 install -m 0755 "${TMP_BINARY}" "${INSTALL_DIR}/ohmyclawd-daemon"
 rm -f "${TMP_BINARY}"
-if [[ "${OS}" == "Darwin" && "${EUID}" -eq 0 ]]; then
-  chown "${TARGET_USER}" "${INSTALL_DIR}"
-fi
 
 # --- Write the config env file, mode 600 so the token is not world-readable ---
 # Environment= lines in a 644 unit file exposed the token to every local user.
 # Linux reads this file through systemd EnvironmentFile. macOS reads it through
 # the launchd shell wrapper below, because launchd has no env file of its own.
-mkdir -p "${ENV_DIR}"
+make_dirs "${ENV_DIR}"
 ENV_TMP="$(mktemp)"
 (
   umask 077
@@ -323,10 +331,7 @@ EOF
   systemctl enable "${SERVICE_NAME}.service"
   systemctl restart "${SERVICE_NAME}.service"
 else
-  mkdir -p "${PLIST_DIR}" "${LOG_DIR}"
-  if [[ "${EUID}" -eq 0 ]]; then
-    chown "${TARGET_USER}" "${PLIST_DIR}" "${LOG_DIR}"
-  fi
+  make_dirs "${PLIST_DIR}" "${LOG_DIR}"
 
   # launchd has no EnvironmentFile, so a small launcher sources the 600 env
   # file and then execs the daemon in its place.
