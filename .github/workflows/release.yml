@@ -104,12 +104,39 @@ jobs:
   publish:
     needs: [daemon-binary, firmware]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           merge-multiple: true
+
+      # The release is created first so a flasher publish problem cannot block
+      # shipping the binaries.
+      - name: create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "release ${GITHUB_REF_NAME} already exists; leaving it untouched"
+            exit 0
+          fi
+          TAG_MSG=$(git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" | sed '/-----BEGIN \(SSH\|PGP\) SIGNATURE-----/,$d' | head -20)
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "ohmyclawd ${GITHUB_REF_NAME}" \
+            --notes "${TAG_MSG}" \
+            ohmyclawd-daemon-linux-amd64 \
+            ohmyclawd-daemon-linux-arm64 \
+            ohmyclawd-daemon-darwin-amd64 \
+            ohmyclawd-daemon-darwin-arm64 \
+            ohmyclawd-daemon-windows-amd64.exe \
+            ohmyclawd-firmware.bin \
+            ohmyclawd-cyd-merged.bin
 
       - name: update web flasher
         run: |
@@ -129,26 +156,30 @@ jobs:
           }
           EOF
 
-      - name: commit flasher update
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/
-          git diff --cached --quiet || git commit -m "chore: update web flasher to ${GITHUB_REF_NAME}"
-          git push origin HEAD:master
-
-      - name: create release
+      # master is protected, so the flasher update goes through a pull request
+      # that a human merges instead of a direct push.
+      - name: open flasher pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG_MSG=$(git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" | sed '/-----BEGIN \(SSH\|PGP\) SIGNATURE-----/,$d' | head -20)
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "ohmyclawd ${GITHUB_REF_NAME}" \
-            --notes "${TAG_MSG}" \
-            ohmyclawd-daemon-linux-amd64 \
-            ohmyclawd-daemon-linux-arm64 \
-            ohmyclawd-daemon-darwin-amd64 \
-            ohmyclawd-daemon-darwin-arm64 \
-            ohmyclawd-daemon-windows-amd64.exe \
-            ohmyclawd-firmware.bin \
-            ohmyclawd-cyd-merged.bin
+          BRANCH="chore/web-flasher-${GITHUB_REF_NAME}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/
+          if git diff --cached --quiet; then
+            echo "web flasher already at ${GITHUB_REF_NAME}; nothing to publish"
+            exit 0
+          fi
+          git commit -m "chore: update web flasher to ${GITHUB_REF_NAME}"
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+
+          if [ "$(gh pr list --head "${BRANCH}" --state open --json number --jq 'length')" -ne 0 ]; then
+            echo "pull request for ${BRANCH} is already open"
+            exit 0
+          fi
+
+          gh pr create \
+            --base master \
+            --head "${BRANCH}" \
+            --title "chore: update web flasher to ${GITHUB_REF_NAME}" \
+            --body "Automated web flasher update for ${GITHUB_REF_NAME}. Points \`docs/manifest.json\` and \`docs/firmware/ohmyclawd-cyd.bin\` at the ${GITHUB_REF_NAME} firmware already attached to its GitHub release."
