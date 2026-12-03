@@ -183,7 +183,7 @@ Offline: bars + sprite drain grey, pulsing red `X` top-right. Auto-recovers.
 
 **Firmware:** OTA on boot — checks GitHub, prompts to update.
 
-**Daemon:** re-run the install script on each machine. It keeps the existing role, hub URL and token. On macOS, drop `sudo`:
+**Daemon:** re-run the install script on each machine. It keeps the existing role, hub URL, token and `CLAUDE_CODE_OAUTH_TOKEN`. On macOS, drop `sudo`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh | sudo bash

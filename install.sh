@@ -20,6 +20,7 @@ set -euo pipefail
 #   OHMYCLAWD_TOKEN           — bearer token for /usage, /metrics, /fleet and /report
 #   OHMYCLAWD_PROBE_INTERVAL  — hub probe interval (default: 60s)
 #   OHMYCLAWD_PUSH_INTERVAL   — agent push interval (default: 10s)
+#   CLAUDE_CODE_OAUTH_TOKEN   — long-lived Claude token from `claude setup-token`, kept across upgrades
 #   OHMYCLAWD_BINARY_PATH     — install this local binary instead of downloading a release (offline installs)
 
 REPO="opariffazman/ohmyclawd"
@@ -237,12 +238,13 @@ if [[ "${ROLE}" == "agent" && -z "${TOKEN}" ]]; then
 fi
 PROBE="$(keep "${OHMYCLAWD_PROBE_INTERVAL:-}" OHMYCLAWD_PROBE_INTERVAL "${EXISTING_PROBE}" 60s)"
 PUSH="$(keep "${OHMYCLAWD_PUSH_INTERVAL:-}" OHMYCLAWD_PUSH_INTERVAL "${EXISTING_PUSH}" 10s)"
+CLAUDE_TOKEN="$(keep "${CLAUDE_CODE_OAUTH_TOKEN:-}" CLAUDE_CODE_OAUTH_TOKEN "" "")"
 
 # Build the env file now so a value it cannot hold stops the install before
 # the running service is touched.
 ENV_CONTENT="$(
   echo "# ohmyclawd daemon configuration. Written by install.sh, mode 600."
-  echo "# This file can hold OHMYCLAWD_TOKEN. Keep it readable only by its owner."
+  echo "# This file can hold OHMYCLAWD_TOKEN and CLAUDE_CODE_OAUTH_TOKEN. Keep it readable only by its owner."
   env_line OHMYCLAWD_ROLE "${ROLE}"
   env_line OHMYCLAWD_MACHINE_ID "${MACHINE_ID}"
   env_line OHMYCLAWD_LISTEN "${LISTEN}"
@@ -253,6 +255,9 @@ ENV_CONTENT="$(
   fi
   if [[ -n "${TOKEN}" ]]; then
     env_line OHMYCLAWD_TOKEN "${TOKEN}"
+  fi
+  if [[ -n "${CLAUDE_TOKEN}" ]]; then
+    env_line CLAUDE_CODE_OAUTH_TOKEN "${CLAUDE_TOKEN}"
   fi
 )" || exit 1
 

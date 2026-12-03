@@ -112,10 +112,9 @@ func TestLoopAuthRetryReloadsCreds(t *testing.T) {
 	}
 }
 
-// TestLoopAuthRetryPicksUpRotatedEnvToken exercises the real 401 reload path
-// with the env-token source: a stale env token gets a 401, the loop reloads
-// via LoadProbeCreds, and the rotated env token is used for the retry without a
-// restart.
+// TestLoopAuthRetryPicksUpRotatedEnvToken exercises the 401 reload path with
+// the env-token source: the reload re-reads CLAUDE_CODE_OAUTH_TOKEN. A real
+// daemon has a fixed process environment, so a rotated token needs a restart.
 func TestLoopAuthRetryPicksUpRotatedEnvToken(t *testing.T) {
 	t.Setenv(OAuthTokenEnv, "stale-token")
 
