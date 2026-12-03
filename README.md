@@ -49,7 +49,10 @@ display always points at the hub.
 ### 1. Install the hub
 
 Runs on one machine. Polls Anthropic rate-limit headers and serves usage JSON. The
-installer prints the URL to enter in the display portal, as `<hostname>.local`.
+installer prints the URL to enter in the display portal, as the hub's LAN IP address
+(`http://192.168.x.y:8787`). The release daemon resolves through Go's pure resolver,
+which cannot use avahi, so a `<hostname>.local` URL fails there; the printed IP works
+for both the display and the agents.
 
 ```bash
 # basic, no token
@@ -71,7 +74,7 @@ token.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh \
-  | OHMYCLAWD_ROLE=agent OHMYCLAWD_HUB=http://<hub-host>.local:8787 \
+  | OHMYCLAWD_ROLE=agent OHMYCLAWD_HUB=http://<hub-ip>:8787 \
     OHMYCLAWD_TOKEN=yourpassphrase sudo -E bash
 ```
 
@@ -79,7 +82,7 @@ On macOS, drop `sudo`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh \
-  | OHMYCLAWD_ROLE=agent OHMYCLAWD_HUB=http://<hub-host>.local:8787 \
+  | OHMYCLAWD_ROLE=agent OHMYCLAWD_HUB=http://<hub-ip>:8787 \
     OHMYCLAWD_TOKEN=yourpassphrase bash
 ```
 

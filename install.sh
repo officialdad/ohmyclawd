@@ -37,8 +37,41 @@ xml_escape() {
     -e "s/'/\&apos;/g"
 }
 
-# daemon_host prints the name avahi resolves on the LAN, with .local once.
+# lan_ip prints the IPv4 address of the interface that reaches the LAN, or
+# nothing when none can be determined. Linux asks the routing table for the
+# source address toward a public resolver; macOS asks the primary interfaces.
+lan_ip() {
+  local addr=""
+  case "${OS}" in
+    Linux)
+      addr="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]\{1,\}\).*/\1/p' | head -1 || true)"
+      if [[ -z "${addr}" ]]; then
+        addr="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+      fi
+      ;;
+    Darwin)
+      local iface
+      for iface in en0 en1; do
+        addr="$(ipconfig getifaddr "${iface}" 2>/dev/null || true)"
+        [[ -n "${addr}" ]] && break
+      done
+      ;;
+  esac
+  printf '%s' "${addr}"
+}
+
+# daemon_host prints the address the display and agents should use to reach the
+# hub. Release daemons build with CGO_ENABLED=0, so Go uses its pure resolver,
+# which cannot consult NSS/avahi: a ".local" hub fails with "server misbehaving"
+# even while getent resolves the same name. The LAN IPv4 address resolves for
+# both, so prefer it and fall back to the avahi name only when none is found.
 daemon_host() {
+  local addr
+  addr="$(lan_ip)"
+  if [[ -n "${addr}" ]]; then
+    printf '%s' "${addr}"
+    return
+  fi
   local host
   host="$(hostname)"
   if [[ "${host}" == *.local ]]; then
@@ -47,6 +80,20 @@ daemon_host() {
     printf '%s.local' "${host}"
   fi
 }
+
+# hub_url prints the URL the display and agents use to reach a hub listening on
+# the given address, taking the port the same way the final banner does.
+hub_url() {
+  printf 'http://%s:%s' "$(daemon_host)" "${1##*:}"
+}
+
+# --print-hub-url answers the one question a display needs without installing
+# anything, so the host choice can be exercised by a test.
+if [[ "${1:-}" == "--print-hub-url" ]]; then
+  hub_url "${2:-:8787}"
+  echo
+  exit 0
+fi
 
 # make_dirs creates directories as TARGET_USER on a macOS sudo run, so new
 # parents such as ~/.config and ~/.local are not left owned by root. Existing
@@ -384,7 +431,7 @@ EOF
   launchctl kickstart -k "gui/${TARGET_UID}/local.${SERVICE_NAME}"
 fi
 
-HUB_URL="http://$(daemon_host):${LISTEN##*:}"
+HUB_URL="$(hub_url "${LISTEN}")"
 
 echo "==> done! ohmyclawd-daemon is running"
 if [[ "${OS}" == "Linux" ]]; then

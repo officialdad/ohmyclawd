@@ -16,7 +16,7 @@ curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/insta
 
 # Linux agent on another machine
 curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/install.sh \
-  | OHMYCLAWD_ROLE=agent OHMYCLAWD_HUB=http://hub.local:8787 \
+  | OHMYCLAWD_ROLE=agent OHMYCLAWD_HUB=http://192.168.x.y:8787 \
     OHMYCLAWD_TOKEN=yourpassphrase sudo -E bash
 
 # macOS: same commands without sudo
@@ -28,7 +28,7 @@ sudo OHMYCLAWD_USER=youruser ./daemon/install.sh
 
 On Linux the installer writes `/usr/local/bin/ohmyclawd-daemon` and a systemd unit. On macOS it writes `~/.local/bin/ohmyclawd-daemon`, a per-user launchd LaunchAgent, and a launcher that sources the env file. On both, the daemon runs as the target user to read that user's Claude Code credentials.
 
-The installer prints the URL to enter in the display portal, as `<hostname>.local`. It prints `ohmyclawd.local` nowhere: that name resolves on neither live machine.
+The installer prints the URL to enter in the display portal, as the hub's LAN IPv4 address (`http://192.168.x.y:8787`). Release daemons build with `CGO_ENABLED=0`, so Go uses its pure resolver, which cannot consult NSS/avahi; a `<hostname>.local` hub fails there with `server misbehaving` even when `getent` resolves it. The installer uses the IP where it can find one and falls back to the avahi name only when no address is available. It prints `ohmyclawd.local` nowhere: that name resolves on neither live machine.
 
 ## One hub, many agents
 
