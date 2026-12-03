@@ -28,6 +28,32 @@ type credsFile struct {
 
 const macOSKeychainService = "Claude Code-credentials"
 
+// OAuthTokenEnv names the long-lived token produced by `claude setup-token`.
+const OAuthTokenEnv = "CLAUDE_CODE_OAUTH_TOKEN"
+
+const (
+	credSourceEnv  = "env token"
+	credSourceFile = "credentials file"
+)
+
+// LoadProbeCreds resolves the bearer token for the usage probe. When
+// CLAUDE_CODE_OAUTH_TOKEN is set and non-empty, that long-lived token wins and
+// the credentials file is not read at all. Otherwise it falls back to fileLoader
+// (the credentials file, or the macOS Keychain via LoadDefaultCreds).
+//
+// The returned source is "env token" or "credentials file" and is safe to log;
+// the token value never is.
+func LoadProbeCreds(fileLoader func() (*Creds, error)) (*Creds, string, error) {
+	if token := os.Getenv(OAuthTokenEnv); token != "" {
+		return &Creds{AccessToken: token}, credSourceEnv, nil
+	}
+	creds, err := fileLoader()
+	if err != nil {
+		return nil, credSourceFile, err
+	}
+	return creds, credSourceFile, nil
+}
+
 // LoadCreds reads the Claude Code credentials file at path.
 // Returns a wrapped os.ErrNotExist when the file is absent so callers can
 // distinguish "not yet provisioned" from a parse error.
