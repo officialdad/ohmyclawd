@@ -196,7 +196,7 @@ curl -fsSL https://raw.githubusercontent.com/opariffazman/ohmyclawd/master/insta
 
 ## How It Works
 
-The hub daemon reads Claude Code OAuth credentials. It uses `~/.claude/.credentials.json` where present and, on macOS, falls back to the `Claude Code-credentials` login Keychain item. It makes lightweight API requests and reads rate-limit response headers for session and weekly usage %. No messages are sent or read: headers only.
+The hub daemon needs a Claude OAuth token to probe. Set `CLAUDE_CODE_OAUTH_TOKEN` in the daemon env file to the long-lived token from `claude setup-token`, and the daemon uses it for every probe. With the variable unset, it falls back to reading `~/.claude/.credentials.json` where present and, on macOS, the `Claude Code-credentials` login Keychain item. It makes lightweight API requests and reads rate-limit response headers for session and weekly usage %. No messages are sent or read: headers only.
 
 Each extra machine runs an agent. It reads only the local tmux panes and pushes their counts to the hub over the LAN. The hub sums those counts across live machines and serves one JSON payload in the same shape the display already reads.
 

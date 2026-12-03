@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -106,5 +109,65 @@ func TestLoopAuthRetryReloadsCreds(t *testing.T) {
 	}
 	if u, _ := st.Load(); u.S != 7 || !u.OK {
 		t.Fatalf("post-retry state not stored: %+v", u)
+	}
+}
+
+// TestLoopAuthRetryPicksUpRotatedEnvToken exercises the real 401 reload path
+// with the env-token source: a stale env token gets a 401, the loop reloads
+// via LoadProbeCreds, and the rotated env token is used for the retry without a
+// restart.
+func TestLoopAuthRetryPicksUpRotatedEnvToken(t *testing.T) {
+	t.Setenv(OAuthTokenEnv, "stale-token")
+
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		attempts.Add(1)
+		if r.Header.Get("Authorization") != "Bearer fresh-token" {
+			// Simulate the operator rotating the token between probes.
+			_ = os.Setenv(OAuthTokenEnv, "fresh-token")
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":{"type":"authentication_error"}}`))
+			return
+		}
+		w.Header().Set(hdrS, "0.81")
+		w.Header().Set(hdrW, "0.42")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"msg_x"}`))
+	}))
+	defer srv.Close()
+
+	prober := &Prober{URL: srv.URL, Token: "stale-token", HTTP: srv.Client()}
+	var sleeps atomic.Int32
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cfg := LoopConfig{
+		Base:        1 * time.Millisecond,
+		RateLimited: 5 * time.Millisecond,
+		Backoff:     []time.Duration{1 * time.Millisecond, 2 * time.Millisecond},
+		ReloadCreds: func() (*Creds, error) {
+			c, _, err := LoadProbeCreds(func() (*Creds, error) {
+				t.Error("credentials file read despite env token")
+				return nil, errors.New("should not be called")
+			})
+			return c, err
+		},
+		Sleep: func(d time.Duration) {
+			if sleeps.Add(1) >= 1 {
+				cancel()
+			}
+		},
+	}
+	st := NewState()
+	m := NewMetrics()
+	RunLoop(ctx, prober, st, m, cfg)
+
+	if prober.Token != "fresh-token" {
+		t.Fatalf("prober token not reloaded: %q", prober.Token)
+	}
+	if attempts.Load() < 2 {
+		t.Fatalf("attempts = %d, want stale then fresh", attempts.Load())
+	}
+	if u, _ := st.Load(); u.S != 81 || u.W != 42 || !u.OK {
+		t.Fatalf("post-reload usage not stored: %+v", u)
 	}
 }

@@ -34,10 +34,11 @@ func main() {
 		return
 	}
 
-	loadCreds := LoadDefaultCreds
+	loadFileCreds := LoadDefaultCreds
 	if credsPath != "" {
-		loadCreds = func() (*Creds, error) { return LoadCreds(credsPath) }
+		loadFileCreds = func() (*Creds, error) { return LoadCreds(credsPath) }
 	}
+	loadProbeCreds := func() (*Creds, string, error) { return LoadProbeCreds(loadFileCreds) }
 
 	switch role {
 	case "hub", "agent":
@@ -80,11 +81,11 @@ func main() {
 		go runFake(ctx, state)
 		log.Printf("ohmyclawd-daemon listening on %s (fake mode)", listen)
 	} else {
-		creds, err := loadCreds()
+		creds, source, err := loadProbeCreds()
 		if err != nil {
 			log.Fatalf("credentials: %v", err)
 		}
-		log.Printf("loaded OAuth token, expires unix-ms=%d", creds.ExpiresAt)
+		log.Printf("loaded OAuth token from %s", source)
 		prober := &Prober{
 			URL:   anthropicURL,
 			Token: creds.AccessToken,
@@ -94,7 +95,14 @@ func main() {
 			Base:        probeInterval,
 			RateLimited: 5 * time.Minute,
 			Backoff:     []time.Duration{60 * time.Second, 120 * time.Second, 240 * time.Second, 480 * time.Second, 600 * time.Second},
-			ReloadCreds: loadCreds,
+			ReloadCreds: func() (*Creds, error) {
+				c, source, err := loadProbeCreds()
+				if err != nil {
+					return nil, err
+				}
+				log.Printf("reloaded OAuth token from %s", source)
+				return c, nil
+			},
 		}
 		go RunLoop(ctx, prober, state, metrics, cfg)
 		log.Printf("ohmyclawd-daemon hub listening on %s (probing %s every %s)", listen, anthropicURL, probeInterval)

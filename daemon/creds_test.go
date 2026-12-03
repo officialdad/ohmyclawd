@@ -93,3 +93,54 @@ func TestLoadDefaultCredsLeavesMissingLegacyFileUnchangedOnLinux(t *testing.T) {
 		t.Fatal("keychain loader called on Linux")
 	}
 }
+
+func TestLoadProbeCredsPrefersEnvToken(t *testing.T) {
+	t.Setenv(OAuthTokenEnv, "env-token")
+	fileCalled := false
+
+	creds, source, err := LoadProbeCreds(func() (*Creds, error) {
+		fileCalled = true
+		return &Creds{AccessToken: "file-token"}, nil
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if creds.AccessToken != "env-token" {
+		t.Fatalf("AccessToken = %q, want env token", creds.AccessToken)
+	}
+	if source != "env token" {
+		t.Fatalf("source = %q, want %q", source, "env token")
+	}
+	if fileCalled {
+		t.Fatal("credentials file read even though env token was set")
+	}
+}
+
+func TestLoadProbeCredsFallsBackToFileWhenEnvUnset(t *testing.T) {
+	t.Setenv(OAuthTokenEnv, "")
+	fileCreds := &Creds{AccessToken: "file-token"}
+
+	creds, source, err := LoadProbeCreds(func() (*Creds, error) { return fileCreds, nil })
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if creds != fileCreds {
+		t.Fatalf("creds = %#v, want file creds", creds)
+	}
+	if source != "credentials file" {
+		t.Fatalf("source = %q, want %q", source, "credentials file")
+	}
+}
+
+func TestLoadProbeCredsSurfacesFileErrorWhenEnvUnset(t *testing.T) {
+	t.Setenv(OAuthTokenEnv, "")
+	wantErr := errors.New("boom")
+
+	_, source, err := LoadProbeCreds(func() (*Creds, error) { return nil, wantErr })
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("err = %v, want %v", err, wantErr)
+	}
+	if source != "credentials file" {
+		t.Fatalf("source = %q, want %q", source, "credentials file")
+	}
+}
