@@ -47,18 +47,32 @@ jobs:
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: go test -race -count=1 ./...
 
-      - name: install arm64 cross compiler
-        if: matrix.cc == 'aarch64-linux-gnu-gcc'
-        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
+      - name: build (linux, glibc 2.31 baseline)
+        if: matrix.cgo == 1
+        env:
+          GOARCH: ${{ matrix.goarch }}
+          CC: ${{ matrix.cc }}
+        run: |
+          # Build in Debian 11 so the dynamic glibc link runs on glibc >= 2.31.
+          # CGO links the system resolver so "<host>.local" resolves via NSS.
+          docker run --rm \
+            -v "$(go env GOROOT):/goroot:ro" \
+            -v "${GITHUB_WORKSPACE}:/src" \
+            -e GOARCH -e CC -e GOFLAGS=-buildvcs=false -e GOCACHE=/tmp/gocache \
+            -e CGO_ENABLED=1 -e GOOS=linux -e VERSION="${GITHUB_REF_NAME}" \
+            -w /src/daemon debian:bullseye bash -euc '
+              apt-get update
+              apt-get install -y gcc libc6-dev $([ "$GOARCH" = arm64 ] && echo gcc-aarch64-linux-gnu libc6-dev-arm64-cross)
+              /goroot/bin/go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" \
+                -o ../ohmyclawd-daemon-${{ matrix.suffix }} .
+            '
 
-      - name: build
+      - name: build (darwin, windows)
+        if: matrix.cgo != 1
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          # Linux builds link the system resolver so "<host>.local" resolves
-          # through NSS/avahi. darwin and windows have no cgo cross toolchain here.
-          CGO_ENABLED: ${{ matrix.cgo || 0 }}
-          CC: ${{ matrix.cc }}
+          CGO_ENABLED: 0
         run: |
           go build -trimpath \
             -ldflags="-s -w -X main.version=${GITHUB_REF_NAME}" \

@@ -28,7 +28,7 @@ sudo OHMYCLAWD_USER=youruser ./daemon/install.sh
 
 On Linux the installer writes `/usr/local/bin/ohmyclawd-daemon` and a systemd unit. On macOS it writes `~/.local/bin/ohmyclawd-daemon`, a per-user launchd LaunchAgent, and a launcher that sources the env file. On both, the daemon runs as the target user to read that user's Claude Code credentials.
 
-The installer prints the URL to enter in the display portal, as the hub's LAN IPv4 address (`http://192.168.x.y:8787`). It falls back to the avahi name only when no address is found. Linux release daemons (amd64, arm64) build with cgo and resolve through the system resolver, so `OHMYCLAWD_HUB=http://<hostname>.local:8787` works where `getent` resolves it. macOS and Windows daemons use Go's pure resolver, which cannot resolve `.local` names there. Use the IP on those.
+The installer prints the URL to enter in the display portal, as the hub's LAN IPv4 address (`http://192.168.x.y:8787`). It falls back to the avahi name only when no address is found. Linux release daemons (amd64, arm64) build with cgo and resolve through the system resolver, so `OHMYCLAWD_HUB=http://<hostname>.local:8787` works where `getent` resolves it. Linux daemons link glibc 2.31 dynamically, so they run on Debian 11+, Ubuntu 20.04+, and Raspberry Pi OS bullseye+, but not on musl hosts such as Alpine. macOS and Windows daemons use Go's pure resolver, which cannot resolve `.local` names there. Use the IP on those.
 
 ## One hub, many agents
 

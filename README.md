@@ -51,7 +51,8 @@ display always points at the hub.
 Runs on one machine. Polls Anthropic rate-limit headers and serves usage JSON. The
 installer prints the URL to enter in the display portal, as the hub's LAN IP address
 (`http://192.168.x.y:8787`). Linux daemons resolve through the system resolver, so a
-`<hostname>.local` URL also works there. macOS and Windows daemons use Go's pure
+`<hostname>.local` URL also works there. Linux daemons need glibc 2.31 or newer (Debian 11+, Ubuntu 20.04+, Raspberry Pi OS
+bullseye+) and do not run on musl hosts such as Alpine. macOS and Windows daemons use Go's pure
 resolver and need the IP.
 
 ```bash
