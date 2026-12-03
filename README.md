@@ -50,9 +50,9 @@ display always points at the hub.
 
 Runs on one machine. Polls Anthropic rate-limit headers and serves usage JSON. The
 installer prints the URL to enter in the display portal, as the hub's LAN IP address
-(`http://192.168.x.y:8787`). The release daemon resolves through Go's pure resolver,
-which cannot use avahi, so a `<hostname>.local` URL fails there; the printed IP works
-for both the display and the agents.
+(`http://192.168.x.y:8787`). Linux daemons resolve through the system resolver, so a
+`<hostname>.local` URL also works there. macOS and Windows daemons use Go's pure
+resolver and need the IP.
 
 ```bash
 # basic, no token

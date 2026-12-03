@@ -17,9 +17,12 @@ jobs:
           - goos: linux
             goarch: amd64
             suffix: linux-amd64
+            cgo: 1
           - goos: linux
             goarch: arm64
             suffix: linux-arm64
+            cgo: 1
+            cc: aarch64-linux-gnu-gcc
           - goos: darwin
             goarch: amd64
             suffix: darwin-amd64
@@ -44,11 +47,18 @@ jobs:
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: go test -race -count=1 ./...
 
+      - name: install arm64 cross compiler
+        if: matrix.cc == 'aarch64-linux-gnu-gcc'
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
+
       - name: build
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: 0
+          # Linux builds link the system resolver so "<host>.local" resolves
+          # through NSS/avahi. darwin and windows have no cgo cross toolchain here.
+          CGO_ENABLED: ${{ matrix.cgo || 0 }}
+          CC: ${{ matrix.cc }}
         run: |
           go build -trimpath \
             -ldflags="-s -w -X main.version=${GITHUB_REF_NAME}" \

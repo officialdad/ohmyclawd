@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 # Exercises the hub URL that install.sh prints for the display and agents.
 #
-# Release daemons build with CGO_ENABLED=0, so Go uses its pure resolver, which
-# cannot consult NSS/avahi. A "<host>.local" hub then fails with
-# "server misbehaving" while getent still resolves the name. install.sh must
-# therefore advertise a LAN IPv4 address when one exists, and fall back to the
-# avahi name only when it cannot find one.
+# install.sh must advertise a LAN IPv4 address when one exists, and fall back to
+# the avahi name only when it cannot find one.
 #
 # Each case stubs uname/ip/ipconfig/hostname on PATH and calls the real
 # install.sh, so this asserts the shipped executable behavior, not its text.

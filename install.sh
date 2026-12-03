@@ -61,10 +61,9 @@ lan_ip() {
 }
 
 # daemon_host prints the address the display and agents should use to reach the
-# hub. Release daemons build with CGO_ENABLED=0, so Go uses its pure resolver,
-# which cannot consult NSS/avahi: a ".local" hub fails with "server misbehaving"
-# even while getent resolves the same name. The LAN IPv4 address resolves for
-# both, so prefer it and fall back to the avahi name only when none is found.
+# hub. The LAN IPv4 address works on every platform, including macOS and Windows
+# daemons built with the pure Go resolver. Fall back to the avahi name only when
+# no address is found.
 daemon_host() {
   local addr
   addr="$(lan_ip)"
