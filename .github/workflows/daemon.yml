@@ -5,10 +5,14 @@ on:
     branches: [master]
     paths:
       - 'daemon/**'
+      - 'install.sh'
+      - 'tests/**'
       - '.github/workflows/daemon.yml'
   pull_request:
     paths:
       - 'daemon/**'
+      - 'install.sh'
+      - 'tests/**'
       - '.github/workflows/daemon.yml'
 
 concurrency:
@@ -49,3 +53,21 @@ jobs:
           curl -sf http://localhost:8787/healthz | grep -q '^ok$'
           curl -sf http://localhost:8787/usage | grep -q '"ok":true'
           kill $DAEMON_PID
+
+  install-url:
+    # The printed hub URL must be a LAN IP, never a ".local" name the pure
+    # resolver cannot reach. Run on both OSes so each host-selection branch is
+    # exercised by the real install.sh.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: bash -n install.sh
+        run: bash -n install.sh
+
+      - name: installer hub URL selects a reachable address
+        run: bash tests/install_test.sh
