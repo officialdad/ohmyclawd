@@ -57,8 +57,8 @@ Configuration lives in an env file, not the unit. On Linux: `/etc/ohmyclawd/ohmy
 | `OHMYCLAWD_TOKEN` | *(empty)* | Bearer token for `/usage`, `/metrics`, `/fleet` and `/report` |
 | `OHMYCLAWD_PROBE_INTERVAL` | `60s` | Hub probe frequency |
 | `OHMYCLAWD_PUSH_INTERVAL` | `10s` | Agent push frequency |
-| `OHMYCLAWD_CREDS_PATH` | `~/.claude/.credentials.json` | OAuth creds path. On macOS the Keychain is the fallback. Ignored when `CLAUDE_CODE_OAUTH_TOKEN` is set |
-| `CLAUDE_CODE_OAUTH_TOKEN` | *(empty)* | Long-lived OAuth token from `claude setup-token`. When set, the hub probes with it instead of reading the credentials file. install.sh keeps it across upgrades. Rotate it in the env file and restart the daemon to pick up a new value |
+| `OHMYCLAWD_CREDS_PATH` | `~/.claude/.credentials.json` | Claude Code login file the hub reads by default, as the service user. On macOS the Keychain is the fallback. The hub never writes or refreshes it: Claude Code does, and the hub re-reads it after a 401. Ignored when `CLAUDE_CODE_OAUTH_TOKEN` is set |
+| `CLAUDE_CODE_OAUTH_TOKEN` | *(empty)* | Optional override. A token from `claude setup-token`. When set, the hub probes with it instead of the Claude Code login, so a revoked token leaves `/usage` at `ok:false` even while the login works. Leave it unset to use the login. install.sh keeps it across upgrades. Rotate it in the env file and restart the daemon to pick up a new value |
 | `OHMYCLAWD_ANTHROPIC_URL` | `https://api.anthropic.com/v1/messages` | API endpoint |
 
 The installer keeps `LISTEN`, `TOKEN`, `ROLE`, `HUB`, `MACHINE_ID`, `PROBE_INTERVAL` and `PUSH_INTERVAL` from the existing env file on upgrade. It also reads them from an older systemd unit or plist, so an upgrade loses no setting.

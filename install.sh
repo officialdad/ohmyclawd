@@ -20,7 +20,7 @@ set -euo pipefail
 #   OHMYCLAWD_TOKEN           — bearer token for /usage, /metrics, /fleet and /report
 #   OHMYCLAWD_PROBE_INTERVAL  — hub probe interval (default: 60s)
 #   OHMYCLAWD_PUSH_INTERVAL   — agent push interval (default: 10s)
-#   CLAUDE_CODE_OAUTH_TOKEN   — long-lived Claude token from `claude setup-token`, kept across upgrades
+#   CLAUDE_CODE_OAUTH_TOKEN   — optional override of the Claude Code login, kept across upgrades
 #   OHMYCLAWD_BINARY_PATH     — install this local binary instead of downloading a release (offline installs)
 
 REPO="opariffazman/ohmyclawd"
