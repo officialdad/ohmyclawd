@@ -94,13 +94,18 @@ func main() {
 		cfg := LoopConfig{
 			Base:        probeInterval,
 			RateLimited: 5 * time.Minute,
+			Logf:        log.Printf,
 			Backoff:     []time.Duration{60 * time.Second, 120 * time.Second, 240 * time.Second, 480 * time.Second, 600 * time.Second},
 			ReloadCreds: func() (*Creds, error) {
 				c, source, err := loadProbeCreds()
 				if err != nil {
 					return nil, err
 				}
-				log.Printf("reloaded OAuth token from %s", source)
+				if c.ExpiresAt > 0 && time.UnixMilli(c.ExpiresAt).Before(time.Now()) {
+					// The hub only reads the login. Claude Code refreshes it, so two
+					// processes never race to rotate the same refresh token.
+					log.Printf("%s holds an expired access token; waiting for Claude Code to refresh it", source)
+				}
 				return c, nil
 			},
 		}

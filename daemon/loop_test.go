@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -168,5 +169,21 @@ func TestLoopAuthRetryPicksUpRotatedEnvToken(t *testing.T) {
 	}
 	if u, _ := st.Load(); u.S != 81 || u.W != 42 || !u.OK {
 		t.Fatalf("post-reload usage not stored: %+v", u)
+	}
+}
+
+// TestErrorLoggerDedupes checks a persistent error logs once and a recovery logs once.
+func TestErrorLoggerDedupes(t *testing.T) {
+	var lines []string
+	note, clear := errorLogger(func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) })
+	e := errors.New("status 401: anthropic auth error")
+	note(e)
+	note(e)
+	clear()
+	clear()
+	note(e)
+	want := []string{"probe failed: status 401: anthropic auth error", "probe recovered", "probe failed: status 401: anthropic auth error"}
+	if !reflect.DeepEqual(lines, want) {
+		t.Fatalf("lines = %q, want %q", lines, want)
 	}
 }
