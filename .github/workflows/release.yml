@@ -61,8 +61,14 @@ jobs:
             -e GOARCH -e CC -e GOFLAGS=-buildvcs=false -e GOCACHE=/tmp/gocache \
             -e CGO_ENABLED=1 -e GOOS=linux -e VERSION="${GITHUB_REF_NAME}" \
             -w /src/daemon debian:bullseye bash -euc '
-              apt-get update
-              apt-get install -y gcc libc6-dev $([ "$GOARCH" = arm64 ] && echo gcc-aarch64-linux-gnu libc6-dev-arm64-cross)
+              # Bullseye is past EOL: package versions in the live security pool are
+              # gone, so use the snapshot archive the base image ships commented out.
+              sed -i \
+                -e "s|^deb http://deb.debian.org/|#&|" \
+                -e "s|^# deb http://snapshot.debian.org|deb [check-valid-until=no] http://snapshot.debian.org|" \
+                /etc/apt/sources.list
+              apt-get update -qq -o Acquire::Check-Valid-Until=false
+              apt-get install -y --no-install-recommends gcc libc6-dev $([ "$GOARCH" = arm64 ] && echo gcc-aarch64-linux-gnu libc6-dev-arm64-cross)
               /goroot/bin/go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" \
                 -o ../ohmyclawd-daemon-${{ matrix.suffix }} .
             '
