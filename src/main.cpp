@@ -292,30 +292,23 @@ void loop() {
       } else if (currentMode == 3) {
         settings_ui::handleTap(tft, tapY, tapX);
       } else if (currentMode == 0) {
+        const bool use3d = clawd3d::available();
+        uint8_t totalAnims = use3d ? clawd3d::POSE_COUNT : SPRITE_ANIM_COUNT;
         if (dynamicSprite) {
-          static const uint8_t waitPool[] = {3, 4};
-          static const uint8_t limitPool[] = {2, 6};
-          static const uint8_t heavyPool[] = {8, 7};
-          static const uint8_t modPool[] = {12, 11};
-          static const uint8_t lightPool[] = {0, 1, 9, 10, 5};
-          const uint8_t* pool; uint8_t poolSize;
-          if (claudeWaiting > 0) { pool = waitPool; poolSize = 2; }
-          else if (usageSession >= 80) { pool = limitPool; poolSize = 2; }
-          else if (usageSession >= 50) { pool = heavyPool; poolSize = 2; }
-          else if (usageSession >= 25) { pool = modPool; poolSize = 2; }
-          else { pool = lightPool; poolSize = 5; }
+          uint8_t poolSize;
+          const uint8_t* pool = pickSpritePool(use3d, claudeWaiting, usageSession, poolSize);
           uint8_t idx = 0;
           for (uint8_t i = 0; i < poolSize; i++) { if (pool[i] == spriteAnim) { idx = i; break; } }
           spriteAnim = pool[(idx + 1) % poolSize];
         } else {
-          spriteAnim = (spriteAnim + 1) % SPRITE_ANIM_COUNT;
+          spriteAnim = (spriteAnim + 1) % totalAnims;
         }
         spriteFrame = 0;
         // Feedback: show sprite number briefly in status area
         canvas->fillRect(0, 35, 240, 10, TFT_BLACK);
         canvas->setTextSize(1); canvas->setTextColor(TFT_ORANGE, TFT_BLACK);
         canvas->setTextDatum(MC_DATUM);
-        canvas->drawString("sprite " + String(spriteAnim + 1) + "/" + String(SPRITE_ANIM_COUNT), 120, 39, 1);
+        canvas->drawString("sprite " + String(spriteAnim + 1) + "/" + String(totalAnims), 120, 39, 1);
         canvas->setTextDatum(TL_DATUM);
       }
     }
@@ -364,17 +357,7 @@ void fetchUsage() {
     usageWR = doc["wr"] | 0;
     claudeWaiting = doc["cw"] | 0;
     if (currentMode == 0 && dynamicSprite) {
-      uint8_t newAnim;
-      static const uint8_t waitP[] = {3, 4};
-      static const uint8_t limitP[] = {2, 6};
-      static const uint8_t heavyP[] = {8, 7};
-      static const uint8_t modP[] = {12, 11};
-      static const uint8_t lightP[] = {0, 1, 9, 10, 5};
-      if (claudeWaiting > 0) newAnim = waitP[random(2)];
-      else if (usageSession >= 80) newAnim = limitP[random(2)];
-      else if (usageSession >= 50) newAnim = heavyP[random(2)];
-      else if (usageSession >= 25) newAnim = modP[random(2)];
-      else newAnim = lightP[random(5)];
+      uint8_t newAnim = pickSpriteAnim(clawd3d::available(), claudeWaiting, usageSession);
       if (newAnim != spriteAnim) { spriteAnim = newAnim; spriteFrame = 0; }
     }
   } else {
@@ -403,7 +386,7 @@ void checkOTA() {
 
   String tag = doc["tag_name"] | "";
   if (tag.startsWith("v")) tag = tag.substring(1);
-  String current = VERSION;
+  String current = OHMYCLAWD_VERSION;
   if (tag.length() == 0 || tag == current) return;
 
   String assetUrl = "";

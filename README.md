@@ -12,17 +12,17 @@
  ██████ ███████ ██   ██  ███ ███  ██████
 ```
 
-Claude Code usage monitor on ESP32-2432S028R (CYD 2.8") with pixel art animations.
+Claude Code usage monitor on ESP32-2432S028R (CYD 2.8") with a 3D voxel mascot.
 
 <img src="docs/assets/mode_sprite.gif" width="250"> | <img src="docs/assets/mode_clock.gif" width="250"> | <img src="docs/assets/mode_settings.gif" width="250">
 :---:|:---:|:---:
 
-Real-time session + weekly usage. Animated pixel sprites. Digital clock.
+Real-time session + weekly usage. Animated 3D voxel mascot. Digital clock.
 
 ## Features
 
 - **Usage bars** — session + weekly utilization at a glance
-- **13 pixel sprites** — changes based on activity state
+- **3D voxel mascot** — 19 procedural poses + animated voxel usage bars, changes based on activity state
 - **Tmux detection** — knows when Claude waiting for input
 - **OTA updates** — checks GitHub releases on boot
 - **Captive portal config** — no code changes for WiFi/daemon setup
@@ -147,19 +147,21 @@ Settings persist. Hold 5s to reset, or use RESET row in settings (3s hold).
 
 ### 5. Done
 
-Tap = cycle sprites. `<` `>` = switch modes.
+Tap = cycle poses. `<` `>` = switch modes.
 
-## Sprite States
+## Mascot States
 
 Requires Claude Code in tmux:
 
-| State | Sprite | Trigger |
+| State | Pose | Trigger |
 |---|---|---|
 | Needs input | expression-surprise, expression-wink | Session idle >30s |
-| Rate limited | expression-sleep, idle-breathe | Usage ≥ 80% |
-| Heavy | work-think, idle-look-around | Usage 50–79% |
-| Moderate | work-coding, dance-djmix | Usage 25–49% |
-| Light | dance-bounce, dance-sway, bounce-dj, sway-dj, idle-blink | Usage < 25% |
+| Rate limited | expression-sleep, idle-breathe, Zzz | Usage ≥ 80% |
+| Heavy | work-think, idle-look-around, Headphones | Usage 50–79% |
+| Moderate | work-coding, dance-djmix, Spin, Dance Floor | Usage 25–49% |
+| Light | dance-bounce, dance-sway, bounce-dj, sway-dj, idle-blink, Wave, Juggle | Usage < 25% |
+
+The original 2D pixel sprites are kept as a fallback if the 3D renderer cannot allocate its arena.
 
 ## Settings
 
@@ -207,6 +209,7 @@ Each extra machine runs an agent. It reads only the local tmux panes and pushes 
 ## Credits
 
 - Pixel animations from [claudepix](https://claudepix.vercel.app/)
+- 3D renderer from [ShapoGFX](https://github.com/shapoco/shapo-gfx) (MIT)
 
 ## Disclaimer
 

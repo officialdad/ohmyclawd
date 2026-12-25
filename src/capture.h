@@ -152,6 +152,11 @@ inline void flush() {
   if (recording && sprite) sprite->pushSprite(0, 0);
 }
 
+inline void pushImage(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t* data) {
+  if (recording && sprite) sprite->pushImage(x, y, w, h, data);
+  else tft.pushImage(x, y, w, h, data);
+}
+
 // Called every loop — dispatches frame send to background task
 inline void endFrame() {
   if (!recording || !sprite) return;
