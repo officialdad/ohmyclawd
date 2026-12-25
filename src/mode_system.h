@@ -58,7 +58,7 @@ inline void runSystem() {
   up += String(h) + "h " + String(m) + "m";
   drawRow("UP", up);
 
-  drawRow("FW", "v" VERSION);
+  drawRow("FW", "v" OHMYCLAWD_VERSION);
   drawRow("GH", "opariffazman/ohmyclawd");
   canvas->setTextDatum(TL_DATUM);
   capture::markFrame();
