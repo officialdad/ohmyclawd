@@ -10,7 +10,7 @@
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { background: #0a0a0a; color: #e0e0e0; font-family: 'Press Start 2P', monospace; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 2rem 1rem; line-height: 1.8; }
     .ascii { color: #ff8c00; font-family: monospace; font-size: 0.55rem; white-space: pre; margin-bottom: 1rem; text-align: center; }
-    .subtitle { color: #666; font-size: 0.6rem; margin-bottom: 2rem; text-align: center; }
+    .subtitle { color: #999; font-size: 0.6rem; margin-bottom: 2rem; text-align: center; }
     .preview { margin-bottom: 2rem; border: 3px solid #333; image-rendering: pixelated; }
     .card { background: #111; border: 2px solid #333; padding: 1.5rem; max-width: 480px; width: 100%; }
     .card h2 { color: #ff8c00; margin-bottom: 1rem; font-size: 0.8rem; }
@@ -20,12 +20,12 @@
     esp-web-install-button { display: block; margin: 1.5rem 0; text-align: center; }
     esp-web-install-button::part(invoke-button) { background: #ff8c00; color: #000; font-family: 'Press Start 2P', monospace; font-size: 0.7rem; padding: 0.75rem 1.5rem; border: none; cursor: pointer; }
     esp-web-install-button::part(invoke-button):hover { background: #ffa333; }
-    .note { font-size: 0.45rem; color: #555; margin-top: 1rem; }
+    .note { font-size: 0.45rem; color: #999; margin-top: 1rem; }
     a { color: #ff8c00; text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .footer { margin-top: 2rem; font-size: 0.5rem; color: #555; text-align: center; }
-    .footer a { color: #888; }
-    .drivers { margin-top: 1rem; font-size: 0.45rem; color: #555; }
+    .footer { margin-top: 2rem; font-size: 0.5rem; color: #999; text-align: center; }
+    .footer a { color: #bbb; }
+    .drivers { margin-top: 1rem; font-size: 0.45rem; color: #999; }
   </style>
   <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
 </head>
@@ -45,7 +45,7 @@
   </pre>
   <p class="subtitle">Claude Code usage monitor for CYD 2.8"</p>
 
-  <img src="assets/mode_sprite.gif" width="240" class="preview" alt="sprite mode preview">
+  <img src="assets/mode_sprite.gif" width="240" class="preview" alt="CYD screen with the amber 3D voxel mascot above the session and weekly usage bars">
 
   <div class="card">
     <h2>FLASH FIRMWARE</h2>

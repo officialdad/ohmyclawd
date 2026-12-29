@@ -7,13 +7,7 @@
 #include "capture.h"
 #include "offline_ind.h"
 
-#pragma push_macro("DEFAULT")
-#pragma push_macro("PI")
-#undef DEFAULT
-#undef PI
 #include "shapoco/gfx3d/gfx3d.hpp"
-#pragma pop_macro("DEFAULT")
-#pragma pop_macro("PI")
 
 namespace clawd3d {
 
@@ -30,26 +24,21 @@ static constexpr int POSE_COUNT = 19;
 static constexpr float kPi = 3.14159265358979f;
 static constexpr float TAU = 2.0f * kPi;
 
-static const g3::Material MAT_ORANGE = {
-    {1.0f, 0.55f, 0.42f, 1.0f}, {1.0f, 0.55f, 0.42f, 1.0f}, nullptr,
+// Full-strength amber: the CYD panel shows mixed shades such as salmon as pink.
+static const g3::Material MAT_BODY = {
+    {1.0f, 0.706f, 0.08f, 1.0f}, {1.0f, 0.706f, 0.08f, 1.0f}, nullptr,
     g3::BlendMode::NONE, 0, 0, 0, 0};
 static const g3::Material MAT_OFFLINE = {
     {0.48f, 0.48f, 0.48f, 1.0f}, {0.48f, 0.48f, 0.48f, 1.0f}, nullptr,
     g3::BlendMode::NONE, 0, 0, 0, 0};
 static const g3::Material MAT_EYE = {
-    {0.06f, 0.08f, 0.14f, 1.0f}, {0.06f, 0.08f, 0.14f, 1.0f}, nullptr,
-    g3::BlendMode::NONE, 0, 0, 0, 0};
-static const g3::Material MAT_SEAM = {
-    {0.36f, 0.19f, 0.16f, 1.0f}, {0.36f, 0.19f, 0.16f, 1.0f}, nullptr,
-    g3::BlendMode::NONE, 0, 0, 0, 0};
-static const g3::Material MAT_SEAM_OFFLINE = {
-    {0.23f, 0.23f, 0.23f, 1.0f}, {0.23f, 0.23f, 0.23f, 1.0f}, nullptr,
+    {0.0f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f, 1.0f}, nullptr,
     g3::BlendMode::NONE, 0, 0, 0, 0};
 static const g3::Material MAT_BAR_AMBER = {
     {1.0f, 0.706f, 0.08f, 1.0f}, {1.0f, 0.706f, 0.08f, 1.0f}, nullptr,
     g3::BlendMode::NONE, 0, 0, 0, 0};
-static const g3::Material MAT_BAR_CYAN = {
-    {0.06f, 0.85f, 0.85f, 1.0f}, {0.06f, 0.85f, 0.85f, 1.0f}, nullptr,
+static const g3::Material MAT_BAR_WEEKLY = {
+    {1.0f, 0.706f, 0.08f, 1.0f}, {1.0f, 0.706f, 0.08f, 1.0f}, nullptr,
     g3::BlendMode::NONE, 0, 0, 0, 0};
 static const g3::Material MAT_BAR_GREY = {
     {0.49f, 0.49f, 0.49f, 1.0f}, {0.49f, 0.49f, 0.49f, 1.0f}, nullptr,
@@ -78,7 +67,7 @@ static const PoseParams POSES[POSE_COUNT] = {
     {3.0f, 0.18f, 1, 0, 0.20f, 0.32f, 1, 0.05f, 0.02f, 1, 0.16f, 1, 0, 0.06f, 1, 4.0f, 0.55f, 0.028f, 0},
     {6.0f, 0.10f, 1, 0, 0.15f, 0.03f, 1, 0.08f, 0.00f, 1, 0.05f, 1, 0.5f, 0.015f, 1, 6.0f, 0.5f, 0.05f, 1},
     {3.0f, 0.85f, 1, 0, 0.20f, 0.08f, 2, 0.00f, 0.06f, 2, 0.04f, 1, 0, 0.12f, 2, 3.0f, 0.8f, 0.03f, 4},
-    {5.0f, 0.42f, 1, 0, 0.20f, 0.14f, 1, 0.05f, 0.035f, 1, 0.035f, 1, 0.9f, 0.07f, 1, 5.0f, 0.62f, 0.028f, 2},
+    {5.0f, 0.42f, 1, 0, 0.20f, 0.14f, 1, 0.05f, 0.035f, 1, 0.035f, 1, 0.9f, 0.07f, 1, 5.0f, 0.62f, 0.06f, 2},
     {5.0f, 0.42f, 1, 0, 0.20f, 0.14f, 1, 0.05f, 0.035f, 1, 0.035f, 1, 0.9f, 0.07f, 1, 2.5f, 0.40f, 0.045f, 0},
     {6.0f, 0.18f, 1, 0, 0.20f, 0.06f, 1, 0.05f, 0.015f, 1, 0.02f, 1, 0.9f, 0.03f, 1, 5.0f, 0.62f, 0.028f, 0},
     {5.0f, 0.20f, 1, 0, 0.20f, 0.45f, 1, 0.05f, 0.02f, 1, 0.03f, 1, 0.9f, 0.04f, 1, 3.5f, 0.7f, 0.035f, 0},
@@ -187,7 +176,8 @@ inline void bodySeams() {
 inline float lidAmount(const PoseParams &p, float t, int eye) {
   if (p.lidMode == 1) return 1.0f;
   if (p.lidMode == 4) return 0.0f;
-  if (p.lidMode == 2 && eye == 1) return 1.0f;
+  // A wink: the left eye stays open while the right eye closes once per period.
+  if (p.lidMode == 2 && eye == 0) return 0.0f;
   if (p.lidMode == 3 && eye == 0) return 1.0f;
   float ph = p.blinkPeriod > 0 ? fmodf(t / p.blinkPeriod, 1.0f) : 0.0f;
   float d = fabsf(ph - p.blinkOffset) / p.blinkWidth;
@@ -228,7 +218,7 @@ inline void drawProps(int anim, float t, const PoseParams &p,
       float ph = fmodf(t / p.period + (float)k / 3.0f, 1.0f);
       float x = -3.5f + 3.5f * k;
       float y = 4.6f + 0.9f * (4.0f * ph * (1.0f - ph));
-      g3d.setMaterial(k == 0 ? MAT_BAR_AMBER : k == 1 ? MAT_BAR_CYAN : MAT_Z);
+      g3d.setMaterial(k == 0 ? MAT_BAR_AMBER : k == 1 ? MAT_BAR_WEEKLY : MAT_Z);
       g3d.putCube({x, y, 0.2f}, {0.55f, 0.55f, 0.55f});
     }
   } else if (anim == 16) {
@@ -241,7 +231,7 @@ inline void drawProps(int anim, float t, const PoseParams &p,
       float ph = sinf(TAU * t / p.period * 2.0f + i * 1.2f);
       float h = 0.30f + 0.25f * (0.5f + 0.5f * ph);
       float x = -5.2f + i * 2.6f;
-      g3d.setMaterial((i & 1) ? MAT_BAR_AMBER : MAT_BAR_CYAN);
+      g3d.setMaterial((i & 1) ? MAT_BAR_AMBER : MAT_BAR_WEEKLY);
       g3d.putCube({x, -5.9f - h * 0.5f, 2.5f}, {0.85f, h, 1.2f});
     }
   }
@@ -250,8 +240,8 @@ inline void drawProps(int anim, float t, const PoseParams &p,
 inline void buildScene(int anim, float t) {
   const PoseParams &p = POSES[anim];
   const bool online = offline_ind::state() == offline_ind::ONLINE;
-  const g3::Material &orangeMat = online ? MAT_ORANGE : MAT_OFFLINE;
-  const g3::Material &seamMat = online ? MAT_SEAM : MAT_SEAM_OFFLINE;
+  const g3::Material &orangeMat = online ? MAT_BODY : MAT_OFFLINE;
+  const g3::Material &seamMat = MAT_EYE;
   float a = TAU * t / p.period;
 
   float posY = p.bobAmp * sinf(a * p.bobFreq + p.bobPhase);
@@ -387,7 +377,7 @@ inline bool renderBars(int session, int weekly, bool offline) {
   g3d.enableParallelLight({0.30f, -0.45f, -0.84f}, {0.62f, 0.62f, 0.62f, 1.0f});
   g3d.enableEnvironmentLight({0.48f, 0.48f, 0.48f, 1.0f});
   barRow(236.0f, session * 20 / 100, MAT_BAR_AMBER, offline);
-  barRow(272.0f, weekly * 20 / 100, MAT_BAR_CYAN, offline);
+  barRow(272.0f, weekly * 20 / 100, MAT_BAR_WEEKLY, offline);
   g3d.endScene();
 
   g3d.beginRender();

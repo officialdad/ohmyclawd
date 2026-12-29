@@ -343,6 +343,8 @@ void loop() {
 
 void fetchUsage() {
   HTTPClient http;
+  // Arduino core 4 refuses HTTPS unless it is told how to trust the server.
+  http.useBuiltinCACertBundle();
   http.begin(daemonUrl + "/usage");
   if (daemonToken.length() > 0) {
     http.addHeader("Authorization", "Bearer " + daemonToken);

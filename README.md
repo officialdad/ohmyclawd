@@ -17,7 +17,7 @@ Claude Code usage monitor on ESP32-2432S028R (CYD 2.8") with a 3D voxel mascot.
 <img src="docs/assets/mode_sprite.gif" width="250"> | <img src="docs/assets/mode_clock.gif" width="250"> | <img src="docs/assets/mode_settings.gif" width="250">
 :---:|:---:|:---:
 
-Real-time session + weekly usage. Animated 3D voxel mascot. Digital clock.
+Real-time session + weekly usage. Animated amber 3D voxel mascot. Digital clock.
 
 ## Features
 
@@ -138,7 +138,7 @@ First boot creates WiFi AP:
 1. Connect to **`OhMyClawd`** on phone
 2. Captive portal opens (or `192.168.4.1`)
 3. Enter **WiFi SSID** + **password**
-4. Set **Daemon URL** to the hub URL the installer printed (portal default: `http://ohmyclawd.local:8787`)
+4. Set **Daemon URL** to the hub URL the installer printed (portal default: `http://ohmyclawd.local:8787`). An `https://` URL, such as a Cloudflare Tunnel, also works. Do not add a trailing slash. A tunnel that redirects `http://` to `https://` needs the `https://` URL.
 5. Set **Daemon Token** (must match `OHMYCLAWD_TOKEN` on the hub)
 6. Set **Timezone** ([POSIX TZ format](https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html))
 7. Save — reboots and connects
