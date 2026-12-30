@@ -23,6 +23,11 @@ static constexpr int ARENA_BYTES = 24 * 1024;
 static constexpr int POSE_COUNT = 19;
 static constexpr float kPi = 3.14159265358979f;
 static constexpr float TAU = 2.0f * kPi;
+static constexpr float ORBIT_RAD_PER_PX = 0.011f;
+static constexpr float ORBIT_PITCH_LIMIT = 1.35f;
+static constexpr unsigned long ORBIT_IDLE_MS = 12000;
+static constexpr float ORBIT_SMOOTH_RATE = 8.0f;
+static constexpr float ORBIT_RETURN_RATE = 1.0f;
 
 // Full-strength amber: the CYD panel shows mixed shades such as salmon as pink.
 static const g3::Material MAT_BODY = {
@@ -91,6 +96,12 @@ static bool inited = false;
 static bool failed = false;
 static uint8_t lastAnim = 0xff;
 static unsigned long animStart = 0;
+static float userYaw = 0.0f;
+static float userPitch = 0.0f;
+static float shownYaw = 0.0f;
+static float shownPitch = 0.0f;
+static unsigned long lastOrbitTouchMs = 0;
+static unsigned long lastOrbitStepMs = 0;
 
 inline bool init() {
   if (inited) return true;
@@ -110,6 +121,38 @@ inline bool init() {
 }
 
 inline bool available() { return init(); }
+
+inline float wrapAngle(float a) {
+  a = fmodf(a + kPi, TAU);
+  if (a < 0.0f) a += TAU;
+  return a - kPi;
+}
+
+// Drag deltas in screen pixels: the mascot follows the finger.
+inline void dragOrbit(int dx, int dy) {
+  if (dx == 0 && dy == 0) return;
+  userYaw = wrapAngle(userYaw + dx * ORBIT_RAD_PER_PX);
+  userPitch += dy * ORBIT_RAD_PER_PX;
+  if (userPitch > ORBIT_PITCH_LIMIT) userPitch = ORBIT_PITCH_LIMIT;
+  if (userPitch < -ORBIT_PITCH_LIMIT) userPitch = -ORBIT_PITCH_LIMIT;
+  lastOrbitTouchMs = animNow();
+}
+
+inline void stepOrbit(unsigned long nowMs) {
+  if (lastOrbitStepMs == 0) lastOrbitStepMs = nowMs;
+  float dt = (float)(nowMs - lastOrbitStepMs) * 0.001f;
+  lastOrbitStepMs = nowMs;
+  if (dt < 0.0f) dt = 0.0f;
+  if (dt > 0.25f) dt = 0.25f;
+  if (nowMs - lastOrbitTouchMs > ORBIT_IDLE_MS) {
+    float decay = expf(-dt * ORBIT_RETURN_RATE);
+    userYaw *= decay;
+    userPitch *= decay;
+  }
+  float k = 1.0f - expf(-dt * ORBIT_SMOOTH_RATE);
+  shownYaw += wrapAngle(userYaw - shownYaw) * k;
+  shownPitch += (userPitch - shownPitch) * k;
+}
 
 inline void seamFront(float cx, float cy, float w, float h) {
   g3d.pushState();
@@ -246,8 +289,8 @@ inline void buildScene(int anim, float t) {
 
   float posY = p.bobAmp * sinf(a * p.bobFreq + p.bobPhase);
   float yaw = p.yawCenter + p.yawAmp * sinf(a * p.yawFreq) +
-              p.spinTurns * TAU * t / p.period;
-  float pitch = p.pitchCenter + p.pitchAmp * cosf(a * p.pitchFreq);
+              p.spinTurns * TAU * t / p.period + shownYaw;
+  float pitch = p.pitchCenter + p.pitchAmp * cosf(a * p.pitchFreq) + shownPitch;
   float roll = p.rollAmp * sinf(a * p.rollFreq + p.rollPhase);
 
   g3d.beginScene();
@@ -330,6 +373,7 @@ inline bool render(uint8_t anim, unsigned long nowMs) {
   }
   g3d.setPerspectiveProjection(28.0f * kPi / 180.0f,
                                (float)SCREEN_W / (float)SCREEN_H, 0.3f, 120.0f);
+  stepOrbit(nowMs);
   buildScene(anim, (nowMs - animStart) * 0.001f);
 
   g3d.beginRender();
