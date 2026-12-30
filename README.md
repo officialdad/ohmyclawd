@@ -23,6 +23,7 @@ Real-time session + weekly usage. Animated amber 3D voxel mascot. Digital clock.
 
 - **Usage bars** — session + weekly utilization at a glance
 - **3D voxel mascot** — 19 procedural poses + animated voxel usage bars, changes based on activity state
+- **Touch orbit** — drag anywhere to turn the mascot around, tap to cycle poses
 - **Tmux detection** — knows when Claude waiting for input
 - **OTA updates** — checks GitHub releases on boot
 - **Captive portal config** — no code changes for WiFi/daemon setup
@@ -147,7 +148,7 @@ Settings persist. Hold 5s to reset, or use RESET row in settings (3s hold).
 
 ### 5. Done
 
-Tap = cycle poses. `<` `>` = switch modes.
+Drag to turn the mascot around. Tap = cycle poses. `<` `>` = switch modes.
 
 ## Mascot States
 

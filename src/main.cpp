@@ -247,14 +247,22 @@ void loop() {
     }
     TS_Point p = ts.getPoint();
     int startX = mapTouchX(p.x);
+    int startY = mapTouchY(p.y);
     int lastX = startX;
+    int lastY = startY;
     unsigned long touchStart = millis();
+    const bool use3d = currentMode == 0 && clawd3d::available();
+    const bool grabMascot = use3d && startY < NAV_Y;
+    bool orbiting = false;
+    int orbitX = startX, orbitY = startY;
+    unsigned long lastOrbitDraw = 0;
     while (ts.touched()) {
       unsigned long elapsedSoFar = millis() - touchStart;
+      p = ts.getPoint();
+      int cx = mapTouchX(p.x);
+      int cy = mapTouchY(p.y);
       if (currentMode == 3) {
-        int yMapped = mapTouchY(p.y);
-        int xMapped = mapTouchX(p.x);
-        settings_ui::handleHoldTick(*canvas, yMapped, xMapped, elapsedSoFar);
+        settings_ui::handleHoldTick(*canvas, cy, cx, elapsedSoFar);
         capture::markFrame();
         capture::flush();
         capture::endFrame();
@@ -265,34 +273,58 @@ void loop() {
           ESP.restart();
         }
       } else {
-        if (elapsedSoFar >= 5000) {
+        if (grabMascot) {
+          if (!orbiting && (abs(cx - startX) >= 8 || abs(cy - startY) >= 8)) {
+            orbiting = true;
+            orbitX = startX;
+            orbitY = startY;
+          }
+          if (orbiting) {
+            int dx = cx - orbitX;
+            int dy = cy - orbitY;
+            if (dx != 0 || dy != 0) {
+              clawd3d::dragOrbit(dx, dy);
+              orbitX = cx;
+              orbitY = cy;
+              unsigned long now = millis();
+              if (now - lastOrbitDraw >= 25) {
+                lastOrbitDraw = now;
+                clawd3d::render(spriteAnim, animNow());
+                capture::markFrame();
+                capture::flush();
+                capture::endFrame();
+              }
+            }
+          }
+        }
+        if (!orbiting && elapsedSoFar >= 5000) {
           WiFiManager wm;
           wm.resetSettings();
           prefs.begin("ohmyclawd", false); prefs.clear(); prefs.end();
           ESP.restart();
         }
       }
-      p = ts.getPoint();
-      lastX = mapTouchX(p.x);
+      lastX = cx;
+      lastY = cy;
       delay(20);
     }
     unsigned long elapsed = millis() - touchStart;
     int deltaX = lastX - startX;
+    int deltaY = lastY - startY;
     if (currentMode == 3) settings_ui::cancelHold();
-    if (elapsed < 500 && abs(deltaX) > 40) {
+    if (!orbiting && elapsed < 500 && abs(deltaX) > 40) {
       if (currentMode == 3) settings_ui::exit();
       if (deltaX > 0) { currentMode = (currentMode + 3) % 4; }
       else { currentMode = (currentMode + 1) % 4; }
       modeChanged = true; modeTimer = millis(); canvas->fillScreen(TFT_BLACK);
-    } else if (elapsed < 300 && abs(deltaX) < 20) {
-      int tapY = mapTouchY(p.y);
-      int tapX = mapTouchX(p.x);
+    } else if (!orbiting && elapsed < 300 && abs(deltaX) < 20 && abs(deltaY) < 20) {
+      int tapY = lastY;
+      int tapX = lastX;
       if (handleNavTap(tapX, tapY)) {
         // handled
       } else if (currentMode == 3) {
         settings_ui::handleTap(tft, tapY, tapX);
       } else if (currentMode == 0) {
-        const bool use3d = clawd3d::available();
         uint8_t totalAnims = use3d ? clawd3d::POSE_COUNT : SPRITE_ANIM_COUNT;
         if (dynamicSprite) {
           uint8_t poolSize;
@@ -312,6 +344,7 @@ void loop() {
         canvas->setTextDatum(TL_DATUM);
       }
     }
+    if (currentMode == 0) modeTimer = millis();
     delay(200);
   }
   display_pm::tick();
